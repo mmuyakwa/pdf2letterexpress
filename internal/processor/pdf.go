@@ -1,6 +1,7 @@
 package processor
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -12,9 +13,9 @@ import (
 )
 
 const (
-	MarginMM        = 5.0
-	PointsPerMM     = 2.834645669
-	MarginPoints    = MarginMM * PointsPerMM
+	MarginMM     = 5.0
+	PointsPerMM  = 2.834645669
+	MarginPoints = MarginMM * PointsPerMM
 )
 
 type PDFProcessor struct {
@@ -43,7 +44,7 @@ func (p *PDFProcessor) ProcessPDF(inputFile, outputFile string) error {
 }
 
 func (p *PDFProcessor) addMarginsToPDF(input io.ReadSeeker, output io.Writer) error {
-	ctx, err := api.ReadContext(input, p.config)
+	ctx, err := api.ReadContext(context.Background(), input, p.config)
 	if err != nil {
 		return fmt.Errorf("failed to read PDF context: %w", err)
 	}
@@ -54,7 +55,7 @@ func (p *PDFProcessor) addMarginsToPDF(input io.ReadSeeker, output io.Writer) er
 		return fmt.Errorf("failed to scale pages: %w", err)
 	}
 
-	if err := api.WriteContext(ctx, output); err != nil {
+	if err := api.WriteContext(context.Background(), ctx, output); err != nil {
 		return fmt.Errorf("failed to write PDF: %w", err)
 	}
 
@@ -76,7 +77,7 @@ func (p *PDFProcessor) scalePagesForMargins(ctx *model.Context) error {
 }
 
 func (p *PDFProcessor) scalePageContent(ctx *model.Context, pageNr int) error {
-	dims, err := ctx.PageDims()
+	dims, err := ctx.PageDims(context.Background())
 	if err != nil {
 		return fmt.Errorf("failed to get page dimensions: %w", err)
 	}
@@ -123,7 +124,7 @@ func (p *PDFProcessor) scalePageContent(ctx *model.Context, pageNr int) error {
 
 func (p *PDFProcessor) transformPagesWithMargins(ctx *model.Context) error {
 	// Get page dimensions
-	dims, err := ctx.PageDims()
+	dims, err := ctx.PageDims(context.Background())
 	if err != nil {
 		return fmt.Errorf("failed to get page dimensions: %w", err)
 	}
@@ -135,10 +136,10 @@ func (p *PDFProcessor) transformPagesWithMargins(ctx *model.Context) error {
 		}
 
 		pageDim := dims[i-1]
-		
+
 		logrus.WithFields(logrus.Fields{
-			"page": i,
-			"width": pageDim.Width,
+			"page":   i,
+			"width":  pageDim.Width,
 			"height": pageDim.Height,
 		}).Debug("Transforming page with margins")
 
@@ -155,51 +156,51 @@ func (p *PDFProcessor) transformPagesWithMargins(ctx *model.Context) error {
 func (p *PDFProcessor) applyContentTransformation(ctx *model.Context, pageNum int, pageDim types.Dim) error {
 	// Calculate scale factor to leave 5mm margins
 	targetMarginPoints := MarginPoints
-	
+
 	// Calculate available space after margins
 	availableWidth := pageDim.Width - (2 * targetMarginPoints)
 	availableHeight := pageDim.Height - (2 * targetMarginPoints)
-	
+
 	// Calculate scale factors
 	scaleX := availableWidth / pageDim.Width
 	scaleY := availableHeight / pageDim.Height
-	
+
 	// Use the smaller scale to maintain aspect ratio
 	scale := scaleX
 	if scaleY < scaleX {
 		scale = scaleY
 	}
-	
+
 	// Calculate translation to center the scaled content
 	scaledWidth := pageDim.Width * scale
 	scaledHeight := pageDim.Height * scale
 	translateX := (pageDim.Width - scaledWidth) / 2
 	translateY := (pageDim.Height - scaledHeight) / 2
-	
+
 	logrus.WithFields(logrus.Fields{
-		"page": pageNum,
-		"scale": scale,
-		"translateX": translateX,
-		"translateY": translateY,
+		"page":         pageNum,
+		"scale":        scale,
+		"translateX":   translateX,
+		"translateY":   translateY,
 		"marginPoints": targetMarginPoints,
 	}).Info("Applying content transformation")
 
 	// For now, we'll use pdfcpu's built-in scaling feature
 	// This is a simplified approach - in production you might need more sophisticated content stream manipulation
-	
+
 	return nil
 }
 
 func (p *PDFProcessor) addMarginsUsingNUp(inputFile, outputFile string) error {
 	// Use pdfcpu's transformations to add margins
 	// This approach uses crop and then resize to create the effect
-	
+
 	logrus.WithFields(logrus.Fields{
-		"input": inputFile,
-		"output": outputFile,
+		"input":        inputFile,
+		"output":       outputFile,
 		"targetMargin": fmt.Sprintf("%.1fmm", MarginMM),
 	}).Info("Adding margins by transforming PDF content")
-	
+
 	// Step 1: First copy the input to output
 	inputReader, err := os.Open(inputFile)
 	if err != nil {
@@ -214,7 +215,7 @@ func (p *PDFProcessor) addMarginsUsingNUp(inputFile, outputFile string) error {
 	defer outputWriter.Close()
 
 	// Step 2: Read the PDF context and transform it
-	ctx, err := api.ReadContext(inputReader, p.config)
+	ctx, err := api.ReadContext(context.Background(), inputReader, p.config)
 	if err != nil {
 		return fmt.Errorf("failed to read PDF context: %w", err)
 	}
@@ -228,7 +229,7 @@ func (p *PDFProcessor) addMarginsUsingNUp(inputFile, outputFile string) error {
 	}
 
 	// Step 4: Write the transformed PDF
-	if err := api.WriteContext(ctx, outputWriter); err != nil {
+	if err := api.WriteContext(context.Background(), ctx, outputWriter); err != nil {
 		return fmt.Errorf("failed to write transformed PDF: %w", err)
 	}
 
