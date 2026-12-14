@@ -2,8 +2,8 @@ package processor
 
 import (
 	"os"
-	"testing"
 	"path/filepath"
+	"testing"
 )
 
 func TestNewPDFProcessor(t *testing.T) {

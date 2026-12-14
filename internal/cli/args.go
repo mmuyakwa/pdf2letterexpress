@@ -3,8 +3,8 @@ package cli
 import (
 	"fmt"
 
-	"github.com/spf13/cobra"
 	"github.com/sirupsen/logrus"
+	"github.com/spf13/cobra"
 
 	"github.com/yourorg/pdf2letterexpress/internal/processor"
 	"github.com/yourorg/pdf2letterexpress/internal/utils"

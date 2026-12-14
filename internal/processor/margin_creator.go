@@ -1,6 +1,7 @@
 package processor
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -29,7 +30,7 @@ func (p *PDFProcessor) CreateMarginsWithPDFCPU(inputFile, outputFile string) err
 	defer inputFileHandle.Close()
 
 	// Read PDF context
-	ctx, err := api.ReadContext(inputFileHandle, p.config)
+	ctx, err := api.ReadContext(context.Background(), inputFileHandle, p.config)
 	if err != nil {
 		return fmt.Errorf("failed to read PDF context: %w", err)
 	}
@@ -54,7 +55,7 @@ func (p *PDFProcessor) CreateMarginsWithPDFCPU(inputFile, outputFile string) err
 	}
 	defer outputFileHandle.Close()
 
-	err = api.WriteContext(ctx, outputFileHandle)
+	err = api.WriteContext(context.Background(), ctx, outputFileHandle)
 	if err != nil {
 		return fmt.Errorf("failed to write PDF: %w", err)
 	}
@@ -66,7 +67,7 @@ func (p *PDFProcessor) CreateMarginsWithPDFCPU(inputFile, outputFile string) err
 // addMarginsToPage adds margins to a specific page by manipulating MediaBox and content
 func (p *PDFProcessor) addMarginsToPage(ctx *model.Context, pageNum int, marginPoints float64) error {
 	// Get page dictionary
-	pageDict, _, _, err := ctx.PageDict(pageNum, false)
+	pageDict, _, _, err := ctx.PageDict(context.Background(), pageNum, false)
 	if err != nil {
 		return fmt.Errorf("failed to get page dict: %w", err)
 	}
@@ -192,7 +193,7 @@ func (p *PDFProcessor) extractMediaBoxValues(mediaBoxArray types.Array) (float64
 func (p *PDFProcessor) getPageContent(ctx *model.Context, pageNum int) (string, error) {
 	// This is a simplified version - in a full implementation,
 	// you would need to handle multiple content streams and decompress them
-	pageDict, _, _, err := ctx.PageDict(pageNum, false)
+	pageDict, _, _, err := ctx.PageDict(context.Background(), pageNum, false)
 	if err != nil {
 		return "", err
 	}
@@ -217,7 +218,7 @@ func (p *PDFProcessor) getPageContent(ctx *model.Context, pageNum int) (string, 
 
 // updatePageContent updates the content stream of a page
 func (p *PDFProcessor) updatePageContent(ctx *model.Context, pageNum int, newContent string) error {
-	pageDict, _, _, err := ctx.PageDict(pageNum, false)
+	pageDict, _, _, err := ctx.PageDict(context.Background(), pageNum, false)
 	if err != nil {
 		return err
 	}
@@ -281,13 +282,13 @@ func (p *PDFProcessor) CreateMarginsWithImageMagick(inputFile, outputFile string
 	}
 
 	// Determine total page count
-	pageCount, err := api.PageCountFile(inputFile)
+	pageCount, err := api.PageCountFile(context.Background(), inputFile)
 	if err != nil {
 		f, openErr := os.Open(inputFile)
 		if openErr != nil {
 			return fmt.Errorf("failed to open input file: %w", openErr)
 		}
-		ctx, readErr := api.ReadContext(f, p.config)
+		ctx, readErr := api.ReadContext(context.Background(), f, p.config)
 		f.Close()
 		if readErr != nil {
 			return fmt.Errorf("failed to determine page count: %w", readErr)
@@ -375,14 +376,14 @@ func (p *PDFProcessor) CreateMarginsForLetterXpress(inputFile, outputFile string
 	}
 
 	// Determine total page count
-	pageCount, err := api.PageCountFile(inputFile)
+	pageCount, err := api.PageCountFile(context.Background(), inputFile)
 	if err != nil {
 		// Fallback: read context to get page count
 		f, openErr := os.Open(inputFile)
 		if openErr != nil {
 			return fmt.Errorf("failed to open input file: %w", openErr)
 		}
-		ctx, readErr := api.ReadContext(f, p.config)
+		ctx, readErr := api.ReadContext(context.Background(), f, p.config)
 		f.Close()
 		if readErr != nil {
 			return fmt.Errorf("failed to determine page count: %w", readErr)

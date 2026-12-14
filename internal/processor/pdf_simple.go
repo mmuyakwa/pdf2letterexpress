@@ -1,6 +1,7 @@
 package processor
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -88,7 +89,7 @@ func (p *PDFProcessor) scaleContentWithImport(inputFile, outputFile string) erro
 	defer outputWriter.Close()
 
 	// Read the PDF context
-	ctx, err := api.ReadContext(inputReader, p.config)
+	ctx, err := api.ReadContext(context.Background(), inputReader, p.config)
 	if err != nil {
 		return fmt.Errorf("failed to read PDF context: %w", err)
 	}
@@ -102,7 +103,7 @@ func (p *PDFProcessor) scaleContentWithImport(inputFile, outputFile string) erro
 	}
 
 	// Write the modified PDF
-	if err := api.WriteContext(ctx, outputWriter); err != nil {
+	if err := api.WriteContext(context.Background(), ctx, outputWriter); err != nil {
 		return fmt.Errorf("failed to write scaled PDF: %w", err)
 	}
 
@@ -112,7 +113,7 @@ func (p *PDFProcessor) scaleContentWithImport(inputFile, outputFile string) erro
 
 func (p *PDFProcessor) scaleAllPages(ctx *model.Context) error {
 	// Get page dimensions
-	dims, err := ctx.PageDims()
+	dims, err := ctx.PageDims(context.Background())
 	if err != nil {
 		return fmt.Errorf("failed to get page dimensions: %w", err)
 	}
